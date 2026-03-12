@@ -58,6 +58,7 @@
             }
           ]
         },
+        "simplifyOutput": true,
         "options": {
           "temperature": 0
         }
@@ -88,7 +89,7 @@
                 "conditions": [
                   {
                     "id": "cond-001",
-                    "leftValue": "={{ $json.choices[0].message.content }}",
+                    "leftValue": "={{ $json.message.content }}",
                     "rightValue": "support",
                     "operator": { "type": "string", "operation": "contains" }
                   }
@@ -104,7 +105,7 @@
                 "conditions": [
                   {
                     "id": "cond-002",
-                    "leftValue": "={{ $json.choices[0].message.content }}",
+                    "leftValue": "={{ $json.message.content }}",
                     "rightValue": "sales",
                     "operator": { "type": "string", "operation": "contains" }
                   }
@@ -120,7 +121,7 @@
                 "conditions": [
                   {
                     "id": "cond-003",
-                    "leftValue": "={{ $json.choices[0].message.content }}",
+                    "leftValue": "={{ $json.message.content }}",
                     "rightValue": "feedback",
                     "operator": { "type": "string", "operation": "contains" }
                   }
