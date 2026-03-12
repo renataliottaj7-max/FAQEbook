@@ -122,7 +122,7 @@
                     "rightValue": "support",
                     "operator": {
                       "type": "string",
-                      "operation": "equals"
+                      "operation": "contains"
                     }
                   }
                 ]
@@ -144,7 +144,7 @@
                     "rightValue": "sales",
                     "operator": {
                       "type": "string",
-                      "operation": "equals"
+                      "operation": "contains"
                     }
                   }
                 ]
@@ -166,7 +166,7 @@
                     "rightValue": "feedback",
                     "operator": {
                       "type": "string",
-                      "operation": "equals"
+                      "operation": "contains"
                     }
                   }
                 ]
