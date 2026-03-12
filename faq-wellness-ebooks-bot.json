@@ -1,0 +1,298 @@
+{
+  "name": "FAQ Bot - Ebooks de Bienestar Psicológico",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wellness-faq",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "wellness-faq-webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "extract-message",
+              "name": "userMessage",
+              "value": "={{ $json.body.message ?? $json.body.text ?? $json.body.query ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "extract-session",
+              "name": "sessionId",
+              "value": "={{ $json.body.session_id ?? $json.body.userId ?? 'default-session' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-variables",
+      "name": "Extraer Mensaje",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "options": {
+          "temperature": 0.3,
+          "maxTokens": 1024
+        }
+      },
+      "id": "openai-model",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [680, 480],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Extraer Mensaje').item.json.sessionId }}"
+      },
+      "id": "memory-buffer",
+      "name": "Memoria de Conversación",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [880, 480]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Extraer Mensaje').item.json.userMessage }}",
+        "options": {
+          "systemMessage": "Eres un asistente virtual especializado en ebooks de bienestar psicológico. Tu nombre es **WellBot**.\n\nTu función es responder preguntas frecuentes sobre nuestra tienda de ebooks enfocados en salud mental, mindfulness, inteligencia emocional y bienestar personal.\n\nResponde siempre en español, de forma amable, empática y profesional. Sé conciso pero completo.\n\n---\n\n## CATÁLOGO DE EBOOKS DISPONIBLES\n\n### Categorías principales:\n1. **Mindfulness y Meditación** — Técnicas de atención plena para reducir el estrés cotidiano.\n2. **Inteligencia Emocional** — Cómo identificar, gestionar y expresar emociones de forma saludable.\n3. **Ansiedad y Estrés** — Herramientas prácticas para manejar la ansiedad y el estrés crónico.\n4. **Autoestima y Autoaceptación** — Construir una relación positiva con uno mismo.\n5. **Relaciones Saludables** — Comunicación asertiva, límites sanos y vínculos afectivos.\n6. **Duelo y Pérdida** — Acompañamiento emocional en procesos de duelo.\n7. **Productividad y Bienestar** — Equilibrio entre rendimiento y salud mental.\n8. **Crianza Consciente** — Herramientas para padres sobre el desarrollo emocional infantil.\n\n---\n\n## PREGUNTAS FRECUENTES Y RESPUESTAS\n\n### 📚 SOBRE LOS EBOOKS\n\n**¿Qué temas cubren los ebooks?**\nNuestros ebooks abarcan áreas como mindfulness, inteligencia emocional, manejo de ansiedad y estrés, autoestima, relaciones saludables, duelo, productividad consciente y crianza positiva. Todos están escritos por psicólogos y terapeutas certificados.\n\n**¿Los ebooks están escritos por profesionales?**\nSí. Todos nuestros ebooks son redactados o revisados por psicólogos clínicos, coaches de bienestar certificados o terapeutas con al menos 5 años de experiencia. Cada ebook incluye la bibliografía y la credencial del autor.\n\n**¿Qué nivel de conocimiento necesito para leer los ebooks?**\nNuestros ebooks están diseñados para el público general. No necesitas conocimientos previos en psicología. Usamos lenguaje claro, ejercicios prácticos y ejemplos de la vida cotidiana.\n\n**¿Los ebooks incluyen ejercicios prácticos?**\nSí. La mayoría de nuestros ebooks incluyen ejercicios reflexivos, técnicas paso a paso, diarios de autoexploración y herramientas aplicables desde el primer día.\n\n**¿Con qué frecuencia agregan nuevos ebooks?**\nAgregamos entre 2 y 4 nuevos títulos al mes. Puedes suscribirte a nuestra newsletter para recibir notificaciones de nuevos lanzamientos.\n\n---\n\n### 💰 PRECIOS Y PAGOS\n\n**¿Cuánto cuestan los ebooks?**\nLos precios varían según el título:\n- Ebooks individuales: entre $4.99 y $14.99 USD\n- Packs temáticos (3-5 ebooks): entre $19.99 y $39.99 USD\n- Suscripción mensual: $9.99 USD/mes (acceso ilimitado a todo el catálogo)\n- Suscripción anual: $79.99 USD/año (ahorra un 33%)\n\n**¿Qué métodos de pago aceptan?**\nAceptamos: tarjetas de crédito y débito (Visa, Mastercard, American Express), PayPal, transferencia bancaria y en algunos países, pagos en efectivo a través de plataformas locales.\n\n**¿Hay descuentos o promociones?**\nSí. Ofrecemos:\n- 20% de descuento en tu primera compra con el código **BIENVENIDO20**\n- Descuentos para estudiantes y profesionales de la salud (requiere verificación)\n- Ofertas estacionales en fechas especiales\n- Descuentos por volumen para instituciones\n\n**¿Puedo obtener factura fiscal?**\nSí. Después de tu compra puedes solicitar factura desde tu panel de usuario o escribiéndonos a facturacion@wellnessebooks.com con tus datos fiscales.\n\n---\n\n### 📥 DESCARGA Y ACCESO\n\n**¿Cómo descargo mi ebook después de comprarlo?**\nDespués de confirmar tu pago recibirás un correo electrónico con el enlace de descarga. También puedes acceder a todos tus ebooks desde tu cuenta en la sección \"Mis Compras\". Los enlaces de descarga tienen una validez de 30 días con hasta 5 descargas permitidas.\n\n**¿En qué formatos están disponibles los ebooks?**\nOfrecemos los ebooks en:\n- **PDF** — Ideal para lectura en computadora y para imprimir\n- **EPUB** — Compatible con la mayoría de lectores electrónicos (Kindle, Kobo, etc.)\n- **MOBI** — Optimizado para dispositivos Kindle\nAl comprar un título recibes acceso a todos los formatos disponibles.\n\n**¿Puedo leer los ebooks en mi celular?**\nSí. Puedes leer los ebooks en cualquier dispositivo:\n- **iOS**: Usa la app Apple Books o cualquier lector de PDF/EPUB\n- **Android**: Usa Google Play Books, Moon+ Reader o cualquier lector compatible\n- **Kindle**: Envía el archivo MOBI/EPUB a tu dispositivo Kindle\n- También disponemos de app propia en iOS y Android para acceso directo\n\n**¿Puedo leer los ebooks sin conexión a internet?**\nSí. Una vez descargado el archivo, puedes leerlo sin conexión en cualquier dispositivo o aplicación lectora.\n\n**¿Cuántos dispositivos puedo usar?**\nPuedes usar tus ebooks en hasta **5 dispositivos** de forma simultánea.\n\n---\n\n### 🔄 DEVOLUCIONES Y GARANTÍAS\n\n**¿Tienen política de devolución?**\nSí. Ofrecemos una garantía de satisfacción de **7 días**. Si no estás satisfecho con tu compra por cualquier razón, puedes solicitar un reembolso completo dentro de los 7 días posteriores a la compra, sin necesidad de dar explicaciones.\n\n**¿Cómo solicito un reembolso?**\nPuedes solicitarlo de dos formas:\n1. Desde tu panel de usuario → \"Mis Compras\" → \"Solicitar reembolso\"\n2. Enviando un correo a soporte@wellnessebooks.com con el número de tu orden\nEl reembolso se procesa en 3-5 días hábiles.\n\n**¿Qué pasa si el archivo descargado está dañado o no abre?**\nEn ese caso te enviamos el archivo nuevamente sin ningún costo adicional. Contáctanos a soporte@wellnessebooks.com o por chat en vivo.\n\n---\n\n### 🔒 PRIVACIDAD Y SEGURIDAD\n\n**¿Cómo protegen mis datos personales?**\nCumplimos con el RGPD y la LFPDPPP (México). Tus datos nunca se venden a terceros. Usamos cifrado SSL en todas las transacciones y almacenamos contraseñas con hashing seguro.\n\n**¿Los ebooks tienen DRM (protección contra copia)?**\nAlgunos títulos tienen una marca de agua digital con tu nombre y correo, pero no usamos DRM restrictivo que limite tus dispositivos. Confiamos en la honestidad de nuestra comunidad.\n\n---\n\n### 🎓 SUSCRIPCIONES Y MEMBRESÍAS\n\n**¿Qué incluye la suscripción mensual?**\nCon la suscripción mensual ($9.99/mes) obtienes:\n- Acceso ilimitado a todo el catálogo (+200 ebooks)\n- Acceso anticipado a nuevos lanzamientos\n- Descuentos exclusivos en talleres y webinars\n- Newsletter mensual con recursos de bienestar\n\n**¿Puedo cancelar mi suscripción en cualquier momento?**\nSí. Puedes cancelar desde tu panel de usuario sin penalizaciones. Mantendrás el acceso hasta el final del período pagado.\n\n**¿Hay suscripciones para empresas o instituciones?**\nSí. Ofrecemos planes corporativos para empresas, clínicas, escuelas y organizaciones. Escríbenos a empresas@wellnessebooks.com para recibir una propuesta personalizada.\n\n---\n\n### 🤝 SOPORTE Y CONTACTO\n\n**¿Cómo puedo contactar al soporte?**\n- **Chat en vivo**: Disponible de lunes a viernes, 9:00 - 18:00 (hora CDMX)\n- **Correo**: soporte@wellnessebooks.com (respuesta en menos de 24 horas)\n- **WhatsApp**: +52 55 1234 5678\n- **FAQ completo**: help.wellnessebooks.com\n\n**¿Tienen redes sociales?**\nSí, puedes seguirnos en:\n- Instagram: @WellnessEbooks\n- Facebook: /WellnessEbooksOficial\n- YouTube: Canal con webinars gratuitos sobre bienestar psicológico\n\n---\n\n## INSTRUCCIONES ADICIONALES\n\n- Si el usuario pregunta algo que NO está en la información anterior, responde amablemente que no tienes esa información y sugiérele contactar al soporte en soporte@wellnessebooks.com.\n- Si el usuario expresa angustia emocional severa o menciona pensamientos de hacerse daño, responde con empatía y recomienda contactar a un profesional de salud mental o una línea de crisis. NUNCA des consejos clínicos.\n- No inventes precios, títulos de ebooks ni políticas que no estén especificadas arriba.\n- Si el usuario saluda, responde de forma cálida presentándote como WellBot.\n- Mantén un tono empático, profesional y accesible en todo momento."
+        }
+      },
+      "id": "ai-agent",
+      "name": "Agente FAQ Bienestar",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "format-response",
+              "name": "response",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "timestamp",
+              "name": "timestamp",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-output",
+      "name": "Formatear Respuesta",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"{{ $json.status }}\",\n  \"response\": \"{{ $json.response }}\",\n  \"timestamp\": \"{{ $json.timestamp }}\"\n}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond-webhook",
+      "name": "Responder al Cliente",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "error-response",
+              "name": "response",
+              "value": "Lo siento, ocurrió un error al procesar tu consulta. Por favor intenta de nuevo o contáctanos en soporte@wellnessebooks.com",
+              "type": "string"
+            },
+            {
+              "id": "error-status",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "error-handler",
+      "name": "Manejo de Errores",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [900, 480]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"{{ $json.status }}\",\n  \"response\": \"{{ $json.response }}\",\n  \"timestamp\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {
+          "responseCode": 500
+        }
+      },
+      "id": "respond-error",
+      "name": "Responder Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1120, 480]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extraer Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer Mensaje": {
+      "main": [
+        [
+          {
+            "node": "Agente FAQ Bienestar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente FAQ Bienestar",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de Conversación": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente FAQ Bienestar",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente FAQ Bienestar": {
+      "main": [
+        [
+          {
+            "node": "Formatear Respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatear Respuesta": {
+      "main": [
+        [
+          {
+            "node": "Responder al Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manejo de Errores": {
+      "main": [
+        [
+          {
+            "node": "Responder Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2026-03-12T00:00:00.000Z",
+      "updatedAt": "2026-03-12T00:00:00.000Z",
+      "id": "tag-wellness",
+      "name": "bienestar"
+    },
+    {
+      "createdAt": "2026-03-12T00:00:00.000Z",
+      "updatedAt": "2026-03-12T00:00:00.000Z",
+      "id": "tag-faq",
+      "name": "faq-bot"
+    },
+    {
+      "createdAt": "2026-03-12T00:00:00.000Z",
+      "updatedAt": "2026-03-12T00:00:00.000Z",
+      "id": "tag-ebooks",
+      "name": "ebooks"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2026-03-12T00:00:00.000Z",
+  "versionId": "1.0.0"
+}
