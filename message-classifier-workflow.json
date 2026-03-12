@@ -1,0 +1,463 @@
+{
+  "name": "Message Classifier - Support / Sales / Feedback",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "classify-message",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "classify-message-webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "extract-message",
+              "name": "userMessage",
+              "value": "={{ $json.body.message ?? $json.body.text ?? $json.body.query ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "extract-sender",
+              "name": "senderId",
+              "value": "={{ $json.body.sender_id ?? $json.body.userId ?? $json.body.email ?? 'unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "extract-channel",
+              "name": "channel",
+              "value": "={{ $json.body.channel ?? 'webhook' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "extract-message",
+      "name": "Extract Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "options": {
+          "temperature": 0,
+          "maxTokens": 256
+        }
+      },
+      "id": "openai-model",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [680, 480],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Classify the following message into exactly one category.\n\nMessage: \"{{ $('Extract Message').item.json.userMessage }}\"\n\nCategories:\n- support: The user has a problem, error, complaint, or needs technical help.\n- sales: The user is asking about pricing, plans, purchasing, discounts, or wants to buy.\n- feedback: The user is giving an opinion, suggestion, review, compliment, or reporting an experience.\n\nRules:\n1. You MUST respond with valid JSON only. No extra text, no markdown, no code blocks.\n2. Choose the single most appropriate category.\n3. If the message is ambiguous, choose the most likely category.\n4. Include a confidence score from 0.0 to 1.0.\n5. Include a one-sentence reason.\n\nExpected JSON format:\n{\n  \"category\": \"support\" | \"sales\" | \"feedback\",\n  \"confidence\": 0.95,\n  \"reason\": \"The user is reporting an error with their download.\"\n}",
+        "options": {
+          "systemMessage": "You are a message classification engine. Your only job is to analyze incoming messages and return a structured JSON classification. You never engage in conversation — you only output valid JSON."
+        }
+      },
+      "id": "ai-classifier",
+      "name": "AI Classifier",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The LLM chain returns its output in $json.text\nconst raw = $input.item.json.text ?? '';\n\nlet parsed;\ntry {\n  // Strip markdown code fences if the model adds them despite instructions\n  const cleaned = raw.replace(/^```json\\s*/i, '').replace(/```\\s*$/i, '').trim();\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  // Fallback: detect category from plain text\n  const lower = raw.toLowerCase();\n  let category = 'support';\n  if (lower.includes('sales') || lower.includes('pric') || lower.includes('buy')) category = 'sales';\n  if (lower.includes('feedback') || lower.includes('suggest') || lower.includes('opini')) category = 'feedback';\n  parsed = { category, confidence: 0.5, reason: 'Parsed from plain text fallback.' };\n}\n\n// Validate category\nconst allowed = ['support', 'sales', 'feedback'];\nif (!allowed.includes(parsed.category)) {\n  parsed.category = 'support';\n  parsed.confidence = 0.3;\n  parsed.reason = 'Unknown category — defaulted to support.';\n}\n\nreturn {\n  json: {\n    ...($('Extract Message').item.json),\n    classification: {\n      category: parsed.category,\n      confidence: parsed.confidence ?? 1.0,\n      reason: parsed.reason ?? ''\n    },\n    rawAiResponse: raw\n  }\n};\n"
+      },
+      "id": "parse-classification",
+      "name": "Parse Classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.classification.category }}",
+                    "rightValue": "support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "support"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.classification.category }}",
+                    "rightValue": "sales",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "sales"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.classification.category }}",
+                    "rightValue": "feedback",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "feedback"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "route-by-category",
+      "name": "Route by Category",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "support-queue",
+              "name": "queue",
+              "value": "support-team",
+              "type": "string"
+            },
+            {
+              "id": "support-priority",
+              "name": "priority",
+              "value": "high",
+              "type": "string"
+            },
+            {
+              "id": "support-label",
+              "name": "label",
+              "value": "Technical Support",
+              "type": "string"
+            },
+            {
+              "id": "support-action",
+              "name": "suggestedAction",
+              "value": "Create support ticket and assign to technical team.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "support-handler",
+      "name": "Support Handler",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1340, 160]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sales-queue",
+              "name": "queue",
+              "value": "sales-team",
+              "type": "string"
+            },
+            {
+              "id": "sales-priority",
+              "name": "priority",
+              "value": "high",
+              "type": "string"
+            },
+            {
+              "id": "sales-label",
+              "name": "label",
+              "value": "Sales Inquiry",
+              "type": "string"
+            },
+            {
+              "id": "sales-action",
+              "name": "suggestedAction",
+              "value": "Add to CRM pipeline and notify sales representative.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sales-handler",
+      "name": "Sales Handler",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "feedback-queue",
+              "name": "queue",
+              "value": "product-team",
+              "type": "string"
+            },
+            {
+              "id": "feedback-priority",
+              "name": "priority",
+              "value": "normal",
+              "type": "string"
+            },
+            {
+              "id": "feedback-label",
+              "name": "label",
+              "value": "Customer Feedback",
+              "type": "string"
+            },
+            {
+              "id": "feedback-action",
+              "name": "suggestedAction",
+              "value": "Log to feedback board and send auto-acknowledgment.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "feedback-handler",
+      "name": "Feedback Handler",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1340, 440]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  status: 'classified',\n  category: $json.classification.category,\n  confidence: $json.classification.confidence,\n  reason: $json.classification.reason,\n  queue: $json.queue,\n  label: $json.label,\n  suggestedAction: $json.suggestedAction,\n  originalMessage: $json.userMessage,\n  senderId: $json.senderId,\n  channel: $json.channel,\n  timestamp: new Date().toISOString()\n}) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1560, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message": {
+      "main": [
+        [
+          {
+            "node": "AI Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Classifier": {
+      "main": [
+        [
+          {
+            "node": "Parse Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Classification": {
+      "main": [
+        [
+          {
+            "node": "Route by Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Category": {
+      "main": [
+        [
+          {
+            "node": "Support Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sales Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Feedback Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support Handler": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sales Handler": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Feedback Handler": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2026-03-12T00:00:00.000Z",
+      "updatedAt": "2026-03-12T00:00:00.000Z",
+      "id": "tag-classifier",
+      "name": "classifier"
+    },
+    {
+      "createdAt": "2026-03-12T00:00:00.000Z",
+      "updatedAt": "2026-03-12T00:00:00.000Z",
+      "id": "tag-ai",
+      "name": "ai"
+    },
+    {
+      "createdAt": "2026-03-12T00:00:00.000Z",
+      "updatedAt": "2026-03-12T00:00:00.000Z",
+      "id": "tag-routing",
+      "name": "routing"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2026-03-12T00:00:00.000Z",
+  "versionId": "1.0.0"
+}
